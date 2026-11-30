@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blacktide — Captain of the Coral Sea</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b1c26; overflow: hidden; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #f3e6c8; }
+  #stage { position: fixed; inset: 0; display: flex; }
+  #sea { flex: 1 1 auto; display: block; background: #123a4d; cursor: none; }
+  #panel {
+    flex: 0 0 264px; background: linear-gradient(180deg, #2a1d10, #1d1409);
+    border-left: 3px solid #b98a2f; padding: 12px 14px; overflow-y: auto;
+    box-shadow: inset 0 0 40px rgba(0,0,0,.55);
+  }
+  #panel h1 { font-size: 19px; letter-spacing: 1px; color: #e8c15a; text-align: center; margin-bottom: 2px; }
+  #panel .sub { text-align: center; font-size: 11px; font-style: italic; color: #c9a86a; margin-bottom: 10px; }
+  .box { border: 1px solid #8a6a2f; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; background: rgba(0,0,0,.28); }
+  .box h2 { font-size: 12px; letter-spacing: 2px; color: #e8c15a; margin-bottom: 6px; text-transform: uppercase; }
+  .row { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; }
+  .row b { color: #ffe9a8; }
+  .bar { height: 12px; background: #3a2a14; border: 1px solid #8a6a2f; border-radius: 6px; overflow: hidden; margin: 3px 0 6px; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #c0392b, #e74c3c); }
+  .bar.morale > div { background: linear-gradient(90deg, #1e8449, #58d68d); }
+  .bar.wind > div { background: linear-gradient(90deg, #2471a3, #85c1e9); }
+  #log { font-size: 12.5px; line-height: 1.45; color: #e6d5a8; min-height: 96px; }
+  #log div { margin-bottom: 3px; }
+  #log .good { color: #8fd6a0; } #log .bad { color: #f09a8a; } #log .gold { color: #ffd76a; }
+  #windRose { text-align: center; font-size: 13px; }
+  #windRose .arrow { font-size: 26px; line-height: 1; display: block; }
+  .keys { font-size: 12px; line-height: 1.6; color: #d8c491; }
+  .keys b { color: #ffe9a8; background: #3a2a14; border: 1px solid #8a6a2f; border-radius: 3px; padding: 0 4px; font-family: monospace; }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; text-align: center;
+  }
+  #overlay .card {
+    background: rgba(10, 22, 30, .82); border: 2px solid #b98a2f; border-radius: 12px;
+    padding: 28px 42px; max-width: 640px; box-shadow: 0 0 60px rgba(0,0,0,.7);
+  }
+  #overlay h1 { font-size: 46px; color: #f0c94f; letter-spacing: 3px; text-shadow: 0 3px 0 #6b3a08; }
+  #overlay h2 { font-size: 16px; font-style: italic; color: #c9a86a; margin: 4px 0 14px; }
+  #overlay p { font-size: 15px; line-height: 1.55; margin-bottom: 10px; }
+  #overlay .big { font-size: 18px; color: #ffe9a8; }
+  #overlay .small { font-size: 13px; color: #c9a86a; }
+  #toast {
+    position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+    background: rgba(10,22,30,.85); border: 1px solid #b98a2f; border-radius: 8px;
+    padding: 8px 18px; font-size: 16px; color: #ffe9a8; display: none; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="sea" width="1280" height="800"></canvas>
+  <aside id="panel">
+    <h1>⚓ BLACKTIDE</h1>
+    <div class="sub">Captain of the Coral Sea</div>
+    <div class="box">
+      <h2>Ship — The Gilded Gull</h2>
+      <div class="row"><span>Hull</span><b id="hullText">100 / 100</b></div>
+      <div class="bar"><div id="hullBar" style="width:100%"></div></div>
+      <div class="row"><span>Crew</span><b id="crewText">24 souls</b></div>
+      <div class="row"><span>Morale</span><b id="moraleText">Steady</b></div>
+      <div class="bar morale"><div id="moraleBar" style="width:80%"></div></div>
+    </div>
+    <div class="box">
+      <h2>Cargo Hold</h2>
+      <div class="row"><span>🪙 Gold</span><b id="goldText">50</b></div>
+      <div class="row"><span>💣 Cannonballs</span><b id="ballsText">40</b></div>
+      <div class="row"><span>🍷 Rum</span><b id="rumText">6</b></div>
+      <div class="row"><span>🌶️ Spices</span><b id="spiceText">0</b></div>
+      <div class="row"><span>🗺️ Map pieces</span><b id="mapText">0 / 3</b></div>
+    </div>
+    <div class="box">
+      <h2>Wind &amp; Sea</h2>
+      <div id="windRose"><span class="arrow" id="windArrow">↓</span><span id="windText">Breeze from the north</span></div>
+      <div class="row"><span>Ships sunk</span><b id="sunkText">0</b></div>
+      <div class="row"><span>Score</span><b id="scoreText">0</b></div>
+    </div>
+    <div class="box">
+      <h2>Captain's Log</h2>
+      <div id="log"></div>
+    </div>
+    <div class="box keys">
+      <b>W/S</b> sails &nbsp;<b>A/D</b> rudder<br>
+      <b>Mouse</b> aim &nbsp;<b>Click / Space</b> fire<br>
+      <b>E</b> dig for treasure &nbsp;<b>R</b> rum ration<br>
+      <b>P</b> pause &nbsp;<b>M</b> sound &nbsp;<b>1/2</b> solo / duel
+    </div>
+  </aside>
+</div>
+<div id="toast"></div>
+<div id="overlay"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
