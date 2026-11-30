@@ -29,6 +29,8 @@ export function stageShot(game, name, ui) {
     player.hull = 82; player.morale = 78;
     g.gold = 340; g.sunk = 1; g.score = 420; g.mapPieces = 1;
     player.balls = 28; g.rum = 4; g.spice = 2;
+    // The broadside has just fired: the gunner's ring is half reloaded.
+    player.reload = 0.8; player.reloadTotal = 1.6;
     if (enemy) {
       enemy.x = player.x + 330; enemy.y = player.y + 60;
       enemy.angle = Math.PI / 2 + 0.4;
@@ -53,31 +55,28 @@ export function stageShot(game, name, ui) {
       { kind: 'smoke', x: player.x + 44, y: player.y + 12, size: 10, life: 0.8, max: 1.4 },
       { kind: 'fire', x: enemy.x - 20, y: enemy.y + 10, size: 9, life: 0.9, max: 1.4 },
       { kind: 'splash', x: enemy.x + 60, y: enemy.y - 40, size: 12, life: 0.7, max: 1.4 },
+      { kind: 'hit', text: '-16', x: enemy.x - 14, y: enemy.y - 26, size: 0, life: 1.2, max: 1.4 },
     );
     ui.updateHud();
     return;
   }
 
-  if (name === 'treasure') {
-    // The map is whole, the X is under the bow, the crew is ready to dig.
-    document.getElementById('overlay').innerHTML = '';
-    g.state = 'playing';
-    g.mapPieces = WIN.mapPieces;
-    g.gold = 640; g.sunk = 2; g.score = 890; g.spice = 4;
-    player.balls = 22; g.rum = 3;
-    player.x = g.world.treasureX.x + 10;
-    player.y = g.world.treasureX.y + 235;
-    player.angle = -Math.PI / 2 + 0.5;
-    player.speed = 40;
-    if (enemy) { enemy.x = player.x - 800; enemy.y = player.y + 500; }
-    g.aimAngle = Math.atan2(g.world.treasureX.y - player.y, g.world.treasureX.x - player.x);
-    g.particles.push(
-      { kind: 'gold', text: '+150 gold', x: player.x + 90, y: player.y - 110, size: 0, life: 1.4, max: 1.4 },
-      { kind: 'gold', text: 'Map piece 3 of 3!', x: player.x, y: player.y - 140, size: 0, life: 1.4, max: 1.4 },
-    );
-    const toastEl = document.getElementById('toast');
-    toastEl.textContent = 'The map is whole! Dig at the X (E).';
-    toastEl.style.display = 'block';
+  if (name === 'trade') {
+    // Riding in a port's harbour with the trade board open: a hold full of
+    // spice, prices on the card, the port island and its ⚓ behind it.
+    g.state = 'trading';
+    const isle = g.world.islands.find((i) => i.port);
+    g.port = isle.port;
+    player.x = isle.x + isle.r + 130;
+    player.y = isle.y + 60;
+    player.angle = -Math.PI / 2 + 0.4;
+    player.speed = 0;
+    g.mapPieces = 2;
+    g.gold = 340; g.sunk = 1; g.score = 610; g.spice = 6;
+    player.balls = 18; g.rum = 3; player.crew = 19; player.hull = 74;
+    if (enemy) { enemy.x = player.x + 900; enemy.y = player.y - 500; }
+    g.aimAngle = player.angle + Math.PI / 2;
+    ui.showTrade();
     ui.updateHud();
     return;
   }

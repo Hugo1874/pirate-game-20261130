@@ -4,6 +4,7 @@
 
 import { WORLD, NAMES, COLORS } from './config.js';
 import { mulberry32, range, pick } from './random.js';
+import { PORTS } from './ports.js';
 
 export class World {
   constructor(seed) {
@@ -29,9 +30,19 @@ export class World {
       [0.16, 0.20, 130], [0.38, 0.78, 150], [0.58, 0.30, 110],
       [0.30, 0.52, 90], [0.86, 0.60, 120], [0.12, 0.82, 95],
     ];
+    // Island names are drawn without replacement: a chart that names two
+    // islands alike is a chart no captain trusts.
+    const namePool = NAMES.islands.filter((n) => n !== 'Treasure Isle');
     for (const [fx, fy, r] of spots) {
-      const name = pick(this.rng, NAMES.islands.filter((n) => n !== 'Treasure Isle'));
+      const idx = Math.floor(this.rng() * namePool.length);
+      const name = namePool.splice(idx, 1)[0] ?? 'Unnamed Shoal';
       this.islands.push(this.makeIsland(WORLD.width * fx, WORLD.height * fy, r, name, false));
+    }
+    // Three of the harbour islands hold free ports (see ports.js): the
+    // island after Treasure Isle in this list is spots[0], and so on.
+    for (const port of PORTS) {
+      const island = this.islands[port.islandSpot + 1];
+      if (island) island.port = { ...port, island };
     }
   }
 

@@ -31,6 +31,18 @@ sound drawn and synthesised by its own code.
   duel (WASD + F vs arrows + Enter, first to sink the other three times).
 - **Wind that matters** — sailing with the wind is fast, into it is slow;
   the wind veers over time.
+- **Three free ports, three price lists** — Port Saffron, Widow Rock Freeport
+  and Dead Man's Chandlery fly a gold ⚓ on the chart. Sail in and press T to
+  sell spice, buy powder, rum and spice, hire crew and repair the hull. Spice
+  is cheap where it lands and dear where it is wanted, so the run between
+  ports is the real voyage.
+- **Cargo and crew trade against speed and guns** — every spice crate in the
+  hold costs top speed, and a crew thinned by battle loads the broadside
+  slowly. Hits cost hands as well as hull; the gunner's ring around your
+  ship fills as the guns reload, and damage numbers read off every hit.
+- **A captain's chart in the panel** — a pocket map of the whole sea
+  (islands, ports, chests, rival sails, the X, your own arrow) and the
+  captain's orders, which restate the win condition as the voyage changes.
 
 ## How to play
 
@@ -49,6 +61,8 @@ from any static server.
 | Click / Space | Fire the cannons |
 | E | Dig for treasure at the X (needs all 3 map pieces) |
 | R | Share a rum ration (morale + crew) |
+| T | Trade, in a port's harbour (islands flying the gold ⚓) |
+| 1–6 | Strike a bargain on the port's trade board |
 | P | Pause · M mute · 1 solo · 2 duel · R restart after the end |
 
 Duel mode: player two sails with the arrow keys and fires with Enter.
@@ -61,6 +75,7 @@ game/
   src/config.js     tuning, names, constants
   src/random.js     seeded RNG (a ?seed= URL replays the same sea)
   src/world.js      the charted sea: islands, rocks, wind, pickups
+  src/ports.js      the three free ports, their prices and every bargain
   src/ships.js      how a ship sails, turns, fires and sinks
   src/input.js      keyboard and mouse
   src/render.js     everything the eye sees
@@ -74,7 +89,7 @@ screenshots/        3–4 real renders of the game's own code
 ```
 
 Screenshots are staged through the game's own `?shot=` scenes
-(`shots.json`): start, battle, treasure, victory — each a real render of
+(`shots.json`): start, battle, trade, victory — each a real render of
 the game in a browser.
 
 ## Hand in

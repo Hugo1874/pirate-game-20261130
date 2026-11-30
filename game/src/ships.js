@@ -2,7 +2,7 @@
 // sinks. The player's ship, the enemy sloops and the duel's second ship are
 // all the same class; only the helm differs.
 
-import { SHIP, WORLD } from './config.js';
+import { SHIP, WORLD, TRADE } from './config.js';
 
 let nextId = 1;
 
@@ -16,6 +16,8 @@ export class Ship {
     this.hull = opts.hull;
     this.maxHull = opts.hull;
     this.crew = opts.crew;
+    this.maxCrew = opts.crew;
+    this.cargoCrates = 0;     // spice aboard (player only; main.js keeps it current)
     this.name = opts.name;
     this.captain = opts.captain ?? '';
     this.sailColor = opts.sailColor ?? '#e8dcc0';
@@ -57,7 +59,10 @@ export class Ship {
     // Rudder only bites while the ship has way on.
     const way = Math.min(1, Math.abs(this.speed) / 60 + 0.25);
     this.angle += helm.rudder * SHIP.turnRate * way * dt * (this.speed < 0 ? -1 : 1);
-    const target = helm.sail * SHIP.maxSpeed * this.windFactor(world) * world.windStrength;
+    // A laden ship is a slow ship: every spice crate in the hold costs
+    // top speed, so cargo is weighed against speed on every course.
+    const cargoFactor = 1 - TRADE.cargoDragPerCrate * (this.cargoCrates || 0);
+    const target = helm.sail * SHIP.maxSpeed * this.windFactor(world) * world.windStrength * cargoFactor;
     const accel = target > this.speed ? SHIP.accel : SHIP.accel * 1.6;
     this.speed += Math.max(-accel * dt, Math.min(accel * dt, target - this.speed));
     this.speed *= Math.max(0, 1 - SHIP.drag * dt * 0.4);
@@ -105,7 +110,12 @@ export class Ship {
 
   fire(aimAngle) {
     if (!this.canFire()) return null;
-    this.reload = this.reloadMax * (this.morale >= 50 ? 1 : 1.35);
+    // Guns are loaded by hands: a full crew reloads fast, a crew thinned
+    // by battle loads slowly — crew trades directly against guns.
+    const crewFrac = this.maxCrew > 0 ? Math.max(0, this.crew) / this.maxCrew : 1;
+    const crewScale = 1.3 - 0.6 * crewFrac;
+    this.reload = this.reloadMax * crewScale * (this.morale >= 50 ? 1 : 1.35);
+    this.reloadTotal = this.reload;   // the renderer reads the ring off this
     if (this.balls !== Infinity) this.balls--;
     this.fireFlash = 1;
     return {

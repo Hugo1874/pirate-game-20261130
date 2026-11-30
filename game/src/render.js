@@ -11,11 +11,13 @@ export class Renderer {
     this.camera = { x: 0, y: 0 };
     this.cameraOffset = { x: 0, y: 0 };
     this.time = 0;
+    this.shake = 0;         // camera kick from cannon fire and hits, decays away
   }
 
   follow(ship) {
-    const cx = ship.x - WORLD.viewWidth / 2 + (this.cameraOffset?.x ?? 0);
-    const cy = ship.y - WORLD.viewHeight / 2 + (this.cameraOffset?.y ?? 0);
+    const kick = this.shake * 12;
+    const cx = ship.x - WORLD.viewWidth / 2 + (this.cameraOffset?.x ?? 0) + (Math.random() - 0.5) * kick;
+    const cy = ship.y - WORLD.viewHeight / 2 + (this.cameraOffset?.y ?? 0) + (Math.random() - 0.5) * kick;
     this.camera.x = Math.max(0, Math.min(WORLD.width - WORLD.viewWidth, cx));
     this.camera.y = Math.max(0, Math.min(WORLD.height - WORLD.viewHeight, cy));
   }
@@ -28,6 +30,7 @@ export class Renderer {
     const { world, player, enemies, balls, particles, pickups, mode } = state;
     const ctx = this.ctx;
     this.time += 1 / 60;
+    this.shake = Math.max(0, this.shake - 0.06);
     this.follow(mode === 'duel' ? state.duelFocus : player);
     ctx.save();
     this.drawSea(world);
@@ -188,6 +191,24 @@ export class Renderer {
     ctx.fillStyle = 'rgba(20, 16, 8, 0.85)';
     ctx.font = 'italic 14px Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText(is.name, 0, is.r + 18);
+    // A port island wears its harbour openly: rooftops on the shore and a
+    // gold anchor with the port's name, so trade is found by sailing, not
+    // by reading a manual.
+    if (is.port) {
+      for (let h = 0; h < 3; h++) {
+        const hx = -is.r * 0.45 + h * is.r * 0.4, hy = is.r * 0.42;
+        ctx.fillStyle = '#e8dcc0';
+        ctx.fillRect(hx - 9, hy - 8, 18, 12);
+        ctx.fillStyle = '#8a3b2a';
+        ctx.beginPath(); ctx.moveTo(hx - 11, hy - 8); ctx.lineTo(hx, hy - 17); ctx.lineTo(hx + 11, hy - 8); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ffd76a';
+      ctx.font = 'bold 14px Georgia, serif';
+      ctx.fillText(`⚓ ${is.port.name}`, 0, is.r + 38);
+      ctx.fillStyle = 'rgba(20, 16, 8, 0.85)';
+      ctx.font = 'italic 11px Georgia, serif';
+      ctx.fillText('press T to trade', 0, is.r + 54);
+    }
     ctx.restore();
   }
 
@@ -350,6 +371,26 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(-20, 10, 10 * ship.fireFlash, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+    // The gunner's ring (the captain's own ship only): a gold arc around
+    // the hull that fills as the broadside reloads, so the next shot's
+    // timing is read off the water, not guessed. Full and bright = ready.
+    if (ship.isPlayer && ship.alive) {
+      const frac = 1 - Math.max(0, ship.reload) / (ship.reloadTotal || ship.reloadMax);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.strokeStyle = 'rgba(10, 22, 30, 0.55)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = frac >= 1 ? '#ffd76a' : 'rgba(255, 215, 106, 0.75)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, 56, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+      if (frac >= 1) {
+        ctx.fillStyle = '#ffd76a';
+        ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText('READY', 0, 68);
+      }
+      ctx.restore();
+    }
     // Name and hull bar above the ship.
     if (ship.isEnemy || ship.isPlayer) {
       ctx.save();
@@ -437,6 +478,14 @@ export class Renderer {
       ctx.fillStyle = '#ffd76a';
       ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillText(pt.text, s.x, s.y);
+    } else if (pt.kind === 'hit') {
+      // Damage numbers: a hit should read at a glance, in blood red.
+      ctx.fillStyle = '#ff6b57';
+      ctx.strokeStyle = 'rgba(10, 22, 30, 0.8)';
+      ctx.lineWidth = 3;
+      ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.strokeText(pt.text, s.x, s.y);
+      ctx.fillText(pt.text, s.x, s.y);
     }
     ctx.restore();
   }
@@ -467,5 +516,66 @@ export class Renderer {
       ctx.fillText('!', 0, -26);
       ctx.restore();
     }
+  }
+
+  // The captain's pocket chart, drawn into the panel's small canvas: the
+  // whole Coral Sea at a glance — islands, gold ports, map chests, rival
+  // sails, the X, and your own ship as a white arrow on her heading.
+  drawMinimap(mm, state) {
+    if (!mm || !state.world) return;
+    const mctx = mm.getContext('2d');
+    const W = mm.width, H = mm.height;
+    const sx = W / WORLD.width, sy = H / WORLD.height;
+    mctx.fillStyle = '#0e2f42';
+    mctx.fillRect(0, 0, W, H);
+    mctx.strokeStyle = 'rgba(233, 214, 160, 0.14)';
+    mctx.lineWidth = 1;
+    for (let gx = 0; gx <= 4; gx++) { mctx.beginPath(); mctx.moveTo(gx * W / 4, 0); mctx.lineTo(gx * W / 4, H); mctx.stroke(); }
+    for (let gy = 0; gy <= 4; gy++) { mctx.beginPath(); mctx.moveTo(0, gy * H / 4); mctx.lineTo(W, gy * H / 4); mctx.stroke(); }
+    for (const is of state.world.islands) {
+      mctx.fillStyle = is.port ? '#d9c184' : '#8a7a4a';
+      mctx.beginPath(); mctx.arc(is.x * sx, is.y * sy, Math.max(3, is.r * sx), 0, Math.PI * 2); mctx.fill();
+      if (is.port) {
+        mctx.fillStyle = '#ffd76a';
+        mctx.font = 'bold 10px Georgia, serif'; mctx.textAlign = 'center';
+        mctx.fillText('⚓', is.x * sx, is.y * sy - Math.max(3, is.r * sx) - 2);
+      }
+    }
+    // The X, pulsing red.
+    const tx = state.world.treasureX.x * sx, ty = state.world.treasureX.y * sy;
+    mctx.strokeStyle = '#e74c3c'; mctx.lineWidth = 2;
+    mctx.beginPath();
+    mctx.moveTo(tx - 5, ty - 5); mctx.lineTo(tx + 5, ty + 5);
+    mctx.moveTo(tx + 5, ty - 5); mctx.lineTo(tx - 5, ty + 5);
+    mctx.stroke();
+    // Map chests still adrift.
+    mctx.fillStyle = '#ffd76a';
+    for (const c of state.world.chests) {
+      if (c.taken) continue;
+      mctx.fillRect(c.x * sx - 2, c.y * sy - 2, 4, 4);
+    }
+    // Rival sails.
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      mctx.fillStyle = '#e74c3c';
+      mctx.beginPath(); mctx.arc(e.x * sx, e.y * sy, 3.5, 0, Math.PI * 2); mctx.fill();
+    }
+    // Your own ship: a white arrow on her heading.
+    const p = state.player;
+    if (p) {
+      mctx.save();
+      mctx.translate(p.x * sx, p.y * sy);
+      mctx.rotate(p.angle);
+      mctx.fillStyle = '#ffffff';
+      mctx.beginPath(); mctx.moveTo(7, 0); mctx.lineTo(-5, -4); mctx.lineTo(-5, 4); mctx.closePath(); mctx.fill();
+      mctx.restore();
+    }
+    if (state.duelShip && state.duelShip.alive) {
+      mctx.fillStyle = '#20242a';
+      mctx.strokeStyle = '#e8dcc0'; mctx.lineWidth = 1;
+      mctx.beginPath(); mctx.arc(state.duelShip.x * sx, state.duelShip.y * sy, 3.5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    }
+    mctx.strokeStyle = '#b98a2f';
+    mctx.strokeRect(0.5, 0.5, W - 1, H - 1);
   }
 }

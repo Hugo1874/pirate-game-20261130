@@ -2,7 +2,7 @@
 // (title, sailing, paused, victory, defeat), the rules that join the other
 // files together, and the panel on the side of the screen.
 
-import { WORLD, SHIP, ECONOMY, NAMES, WIN } from './config.js';
+import { WORLD, SHIP, ECONOMY, NAMES, WIN, TRADE } from './config.js';
 import { mulberry32, hashSeed, pick } from './random.js';
 import { World } from './world.js';
 import { Ship } from './ships.js';
@@ -10,6 +10,7 @@ import { Renderer } from './render.js';
 import { Input } from './input.js';
 import { ensureAudio, toggleMute, sfx } from './audio.js';
 import { stageShot } from './shots.js';
+import { portNear, tradeMenuLines, doTrade } from './ports.js';
 
 const params = new URLSearchParams(location.search);
 const seed = hashSeed(params.get('seed') ?? 'blacktide-1');
@@ -22,7 +23,9 @@ const logEl = document.getElementById('log');
 
 export const game = {
   mode: 'solo',           // 'solo' or 'duel'
-  state: 'title',         // title | playing | paused | victory | defeat
+  state: 'title',         // title | playing | paused | trading | victory | defeat
+  port: null,             // the port whose harbour we ride in, while trading
+  portToastFor: null,     // port name the "press T" hint last showed for
   world: null,
   player: null,
   duelShip: null,
@@ -75,6 +78,8 @@ function newWorld() {
   game.score = 0;
   game.duelScore = [0, 0];
   game.spawnTimer = 5;
+  game.port = null;
+  game.portToastFor = null;
   game.rng = mulberry32(seed);
   const px = WORLD.width * 0.45, py = WORLD.height * 0.55;
   game.player = new Ship({
@@ -146,13 +151,23 @@ function fireShip(ship, aimAngle) {
   ball.travelled = 0;
   game.balls.push(ball);
   addParticles('smoke', ball.x, ball.y, 3);
-  if (ship.isPlayer) sfx.cannon(); else sfx.enemyCannon();
+  if (ship.isPlayer) { sfx.cannon(); renderer.shake = Math.min(1, renderer.shake + 0.45); }
+  else sfx.enemyCannon();
 }
 
 function updatePlaying(dt) {
   const g = game;
   g.time += dt;
   g.world.update(dt);
+  // The hold's weight rides on the player's ship (see ships.js).
+  g.player.cargoCrates = g.spice;
+
+  // A port on the bow: say so once, so trade is discovered by sailing.
+  const port = portNear(g.world, g.player.x, g.player.y);
+  if (port && g.portToastFor !== port.name) {
+    g.portToastFor = port.name;
+    toast(`⚓ ${port.name} — press T to trade.`, 3200);
+  } else if (!port) g.portToastFor = null;
 
   // Aim: the mouse over the sea, or the nearest enemy when the mouse is idle.
   const mouse = input.mouse;
@@ -199,10 +214,13 @@ function updatePlaying(dt) {
         if (!target || !target.alive || target === b.from) continue;
         if (Math.hypot(b.x - target.x, b.y - target.y) < 36) {
           target.damage(b.damage, 'cannon');
+          // A hit costs hands as well as hull: fewer crew, slower guns.
+          if (target.crew > 0) target.crew = Math.max(0, target.crew - Math.round(b.damage / 8));
           addParticles('fire', b.x, b.y, 4);
           addParticles('smoke', b.x, b.y, 3);
+          addParticles('hit', b.x, b.y - 18, 1, `-${b.damage}`);
           sfx.hit();
-          if (target === g.player) log('Hit! The hull shudders.', 'bad');
+          if (target === g.player) { renderer.shake = Math.min(1, renderer.shake + 0.6); log('Hit! The hull shudders and hands are lost.', 'bad'); }
           if (!target.alive) onShipSunk(target, b.from);
           dead = true;
           break;
@@ -342,7 +360,10 @@ function collectBarrel(barrel) {
   if (barrel.kind === 'gold') { g.gold += ECONOMY.barrelGold; g.score += 25; log(`Fished up a barrel: +${ECONOMY.barrelGold} gold.`, 'gold'); }
   else if (barrel.kind === 'balls') { g.player.balls += 12; log('Fished up a powder barrel: +12 cannonballs.', 'good'); }
   else if (barrel.kind === 'rum') { g.rum += 2; log('Fished up a rum barrel: +2 rum.', 'good'); }
-  else if (barrel.kind === 'spice') { g.spice++; g.score += ECONOMY.spiceValue; log('Fished up a spice crate. The hold grows rich.', 'gold'); }
+  else if (barrel.kind === 'spice') {
+    if (g.spice >= TRADE.holdCap) { g.gold += ECONOMY.barrelGold; log('Hold full of spice — the crate is sold off for gold instead.', 'gold'); }
+    else { g.spice++; g.score += ECONOMY.spiceValue; log(`Fished up a spice crate (${g.spice}/${TRADE.holdCap}). She sails a touch heavier.`, 'gold'); }
+  }
 }
 
 function endGame(won, message) {
@@ -376,8 +397,35 @@ function showTitle() {
       <p class="big">Press <b>ENTER</b> — set sail alone &nbsp;·&nbsp; Press <b>2</b> — duel a friend</p>
       <p class="small">W/S sails · A/D rudder · Mouse aims the broadside · Click or Space fires ·
       E digs · R shares the rum · P pauses · M mutes</p>
+      <p class="small">Three ports fly the gold ⚓ — spice is cheap at Port Saffron and dear at
+      Dead Man's Chandlery. Press <b>T</b> in a harbour to trade: a full hold sails slower,
+      and a thin crew loads the guns slower.</p>
       <p class="small">Mind the rocks, the whirlpool — and the sail on the horizon.</p>
     </div>`;
+}
+
+function showTrade() {
+  const g = game;
+  const port = g.port;
+  if (!port) return;
+  const rows = tradeMenuLines(g, port).map((r) => `
+    <p style="text-align:left;${r.can ? '' : 'opacity:.45'}"><b>${r.key}</b> — ${r.label}
+    <span style="float:right;color:#ffd76a">${r.price}</span></p>`).join('');
+  overlay.innerHTML = `
+    <div class="card">
+      <h1 style="font-size:34px">⚓ ${port.name}</h1>
+      <h2>${port.blurb}</h2>
+      <p class="big">Your purse: ${g.gold} gold · Spice sells here at ${port.spiceSell} a crate</p>
+      ${rows}
+      <p class="small">A full hold sails slower; a thin crew loads slower. Buy and sell with <b>1–6</b> ·
+      <b>T</b> or <b>Esc</b> puts back to sea.</p>
+    </div>`;
+}
+
+function closeTrade() {
+  game.state = 'playing';
+  game.port = null;
+  overlay.innerHTML = '';
 }
 
 function showPause() {
@@ -424,6 +472,19 @@ function updateHud() {
   set('windText', g.world.windLabel());
   const arrow = document.getElementById('windArrow');
   arrow.style.transform = `rotate(${g.world.windAngle + Math.PI / 2}rad)`;
+  // The captain's orders: the win condition, always on the panel, in
+  // words that change as the voyage does.
+  if (g.mode === 'duel') {
+    set('objectiveText', `Sink the Black Wake three times to take the duel — Red ${g.duelScore[0]} · Black ${g.duelScore[1]}.`);
+  } else if (g.mapPieces >= WIN.mapPieces) {
+    set('objectiveText', 'The map is whole! Sail to the ✕ on Treasure Isle and dig (E) — or reach 1,000 gold.');
+  } else {
+    set('objectiveText', `Recover the treasure map: ${g.mapPieces}/${WIN.mapPieces} pieces. Gold chests adrift carry them — or reach 1,000 gold and retire rich.`);
+  }
+  set('goldGoalText', `${g.gold} / ${ECONOMY.winGold} gold`);
+  renderer.drawMinimap(document.getElementById('minimap'), {
+    world: g.world, player: g.player, duelShip: g.duelShip, enemies: g.enemies,
+  });
 }
 
 // ---- main loop ----
@@ -456,6 +517,30 @@ function frame(now) {
 }
 
 function handleKeys() {
+  // In port, the number keys strike bargains and T / Esc puts to sea.
+  if (game.state === 'trading') {
+    if (input.wasPressed('KeyT') || input.wasPressed('Escape')) { closeTrade(); return; }
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      if (input.wasPressed(`Digit${n}`)) {
+        const line = doTrade(game, game.port, String(n));
+        if (line) { log(line, 'gold'); sfx.coin(); }
+        showTrade();
+        updateHud();
+        return;
+      }
+    }
+    return;
+  }
+  if (input.wasPressed('KeyT') && game.state === 'playing') {
+    const port = portNear(game.world, game.player.x, game.player.y);
+    if (port) {
+      game.port = port;
+      game.state = 'trading';
+      showTrade();
+      return;
+    }
+    toast('No port in reach — sail to an island flying the gold ⚓.');
+  }
   if (input.wasPressed('Enter')) {
     ensureAudio();
     if (game.state === 'title') startGame('solo');
@@ -483,7 +568,7 @@ setInterval(handleKeys, 50);
 
 newWorld();
 if (shotName) {
-  stageShot(game, shotName, { log, toast, showEnd, showTitle, updateHud, renderer });
+  stageShot(game, shotName, { log, toast, showEnd, showTitle, showTrade, updateHud, renderer });
   game.frozen = true;
   updateHud();
   requestAnimationFrame(frame);

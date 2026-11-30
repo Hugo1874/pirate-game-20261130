@@ -10,7 +10,7 @@
   html, body { height: 100%; background: #0b1c26; overflow: hidden; }
   body { font-family: Georgia, 'Times New Roman', serif; color: #f3e6c8; }
   #stage { position: fixed; inset: 0; display: flex; }
-  #sea { flex: 1 1 auto; display: block; background: #123a4d; cursor: none; }
+  #sea { flex: 1 1 auto; min-width: 0; display: block; background: #123a4d; cursor: none; }
   #panel {
     flex: 0 0 264px; background: linear-gradient(180deg, #2a1d10, #1d1409);
     border-left: 3px solid #b98a2f; padding: 12px 14px; overflow-y: auto;
@@ -68,6 +68,16 @@
       <div class="bar morale"><div id="moraleBar" style="width:80%"></div></div>
     </div>
     <div class="box">
+      <h2>The Captain's Orders</h2>
+      <div id="objectiveText" style="font-size:13.5px;line-height:1.5;color:#ffe9a8">Find the three map pieces, then dig at the X.</div>
+      <div class="row"><span>To retire rich</span><b id="goldGoalText">50 / 1000 gold</b></div>
+    </div>
+    <div class="box">
+      <h2>Chart — the Coral Sea</h2>
+      <canvas id="minimap" width="236" height="157" style="width:100%;display:block"></canvas>
+      <div style="font-size:11px;color:#c9a86a;margin-top:4px">⚓ port · gold square: map chest · red dot: rival sail · ✕ the X</div>
+    </div>
+    <div class="box">
       <h2>Cargo Hold</h2>
       <div class="row"><span>🪙 Gold</span><b id="goldText">50</b></div>
       <div class="row"><span>💣 Cannonballs</span><b id="ballsText">40</b></div>
@@ -89,6 +99,7 @@
       <b>W/S</b> sails &nbsp;<b>A/D</b> rudder<br>
       <b>Mouse</b> aim &nbsp;<b>Click / Space</b> fire<br>
       <b>E</b> dig for treasure &nbsp;<b>R</b> rum ration<br>
+      <b>T</b> trade in port &nbsp;<b>1–6</b> strike a bargain<br>
       <b>P</b> pause &nbsp;<b>M</b> sound &nbsp;<b>1/2</b> solo / duel
     </div>
   </aside>

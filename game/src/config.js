@@ -48,11 +48,21 @@ export const NAMES = {
     { ship: 'The Drowned Choir', captain: 'Captain Anselm Grey', sail: '#2a2438' },
     { ship: 'The Copper Gull', captain: 'Captain Faye Okafor', sail: '#4a3418' },
   ],
-  islands: ['Treasure Isle', 'Rum Cay', 'Widow Rock', 'Palm Shoal', 'Dead Man\'s Reef'],
+  islands: ['Treasure Isle', 'Rum Cay', 'Widow Rock', 'Palm Shoal', 'Dead Man\'s Reef', 'Gull Rock', 'Saffron Bay', 'Turtle Bank'],
 };
 
 export const WIN = {
   mapPieces: 3,         // pieces needed before the X on Treasure Isle can be dug
+};
+
+export const TRADE = {
+  holdCap: 10,          // spice crates the hold can carry at most
+  cargoDragPerCrate: 0.035, // top speed lost per spice crate aboard: cargo trades against speed
+  ballsPack: 12,        // cannonballs in one bought pack
+  rumPack: 2,           // rum casks in one bought pack
+  crewPack: 4,          // sailors hired at once
+  repairPack: 25,       // hull points one repair restores
+  portRange: 190,       // sail this close to a port island (centre distance) to trade
 };
 
 export const COLORS = {
